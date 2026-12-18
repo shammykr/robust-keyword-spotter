@@ -5,3 +5,4 @@ data/
 checkpoints/
 artifacts/
 .DS_Store
+*.log
