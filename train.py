@@ -22,7 +22,9 @@ from kws.data import ClipDataset, augment, load_noise, load_split
 from kws.model import KeywordSpotter
 
 
-def pick_device() -> str:
+def pick_device(requested: str = "auto") -> str:
+    if requested != "auto":
+        return requested
     if torch.cuda.is_available():
         return "cuda"
     if torch.backends.mps.is_available():
@@ -52,6 +54,7 @@ def main():
     ap.add_argument("--max-per-class", type=int, default=None,
                     help="cap clips per class to shorten training")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--device", default="auto", help="auto, cpu, mps or cuda")
     ap.add_argument("--adv", choices=["none", "pgd"], default="none",
                     help="adversarial training mode")
     ap.add_argument("--eps", type=float, default=0.002, help="L-inf budget for --adv pgd")
@@ -61,7 +64,7 @@ def main():
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
-    device = pick_device()
+    device = pick_device(args.device)
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
 
     train_x, train_y = load_split(args.data, "train", args.cache, args.max_per_class)
