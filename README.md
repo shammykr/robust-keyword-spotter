@@ -59,6 +59,7 @@ export_onnx.py            ONNX export (FP32) and INT8 static quantization
 bench.py                  model size and CPU latency, FP32 vs INT8
 stream_demo.py            sliding-window keyword spotting from a mic or WAV file
 REPORT.md                 security assessment: clean vs adversarially trained
+results/                  evaluation output (JSON) behind the tables below
 ```
 
 ## How to run
