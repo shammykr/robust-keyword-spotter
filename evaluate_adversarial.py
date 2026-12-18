@@ -42,10 +42,11 @@ def main():
     ap.add_argument("--eps", type=float, nargs="+", default=[0.0005, 0.001, 0.002, 0.004])
     ap.add_argument("--pgd-steps", type=int, default=10)
     ap.add_argument("--batch-size", type=int, default=256)
+    ap.add_argument("--device", default="auto", help="auto, cpu, mps or cuda")
     ap.add_argument("--json", help="optional path to write results as JSON")
     args = ap.parse_args()
 
-    device = pick_device()
+    device = pick_device(args.device)
     model = load_checkpoint(args.ckpt, device)
     test_x, test_y = load_split(args.data, "test", args.cache)
     loader = DataLoader(ClipDataset(test_x, test_y), batch_size=args.batch_size)
