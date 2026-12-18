@@ -1,6 +1,10 @@
 """Train the keyword spotter on Speech Commands v2.
 
-    python train.py --data data/speech_commands --out checkpoints/clean.pt
+    python train.py --out checkpoints/clean.pt
+    python train.py --adv pgd --eps 0.002 --out checkpoints/adv_pgd.pt
+
+With --adv pgd each training batch is replaced by PGD adversarial examples
+generated against the current model (Madry et al. min-max training).
 """
 
 import argparse
@@ -13,6 +17,7 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
+from kws.attacks import pgd
 from kws.data import ClipDataset, augment, load_noise, load_split
 from kws.model import KeywordSpotter
 
@@ -47,6 +52,10 @@ def main():
     ap.add_argument("--max-per-class", type=int, default=None,
                     help="cap clips per class to shorten training")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--adv", choices=["none", "pgd"], default="none",
+                    help="adversarial training mode")
+    ap.add_argument("--eps", type=float, default=0.002, help="L-inf budget for --adv pgd")
+    ap.add_argument("--pgd-steps", type=int, default=7)
     args = ap.parse_args()
 
     random.seed(args.seed)
@@ -61,7 +70,7 @@ def main():
     train_loader = DataLoader(ClipDataset(train_x, train_y), batch_size=args.batch_size,
                               shuffle=True, drop_last=True)
     val_loader = DataLoader(ClipDataset(val_x, val_y), batch_size=256)
-    print(f"device={device} train={len(train_y)} val={len(val_y)}")
+    print(f"device={device} train={len(train_y)} val={len(val_y)} adv={args.adv}")
 
     model = KeywordSpotter().to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -75,6 +84,11 @@ def main():
         for wav, y in train_loader:
             wav = augment(wav, noise).to(device)
             y = y.to(device)
+            if args.adv == "pgd":
+                # Craft the attack with BN/dropout in eval mode, then train on it.
+                model.eval()
+                wav = pgd(model, wav, y, args.eps, args.pgd_steps)
+                model.train()
             loss = F.cross_entropy(model(wav), y, label_smoothing=0.05)
             opt.zero_grad()
             loss.backward()
